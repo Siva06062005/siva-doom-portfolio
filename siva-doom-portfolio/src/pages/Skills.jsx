@@ -11,12 +11,12 @@ import { sfx } from "../utils/sfx";
 const categories = ["ALL", "Cloud", "Infrastructure", "Languages", "Blockchain", "Platforms", "Strengths"];
 
 const coreGauges = [
-  { name: "Containerization & Docker", level: 94, category: "DevOps", tag: "PROD READY" },
-  { name: "Infrastructure as Code (Terraform)", level: 92, category: "IaC", tag: "AUTOMATED" },
-  { name: "CI/CD Workflows (Jenkins / Actions)", level: 90, category: "Pipelines", tag: "OPTIMAL" },
-  { name: "AWS Cloud (EC2, S3, Beanstalk)", level: 88, category: "Cloud", tag: "SCALABLE" },
-  { name: "Linux Administration & Kernel Tuning", level: 95, category: "OS", tag: "HARDENED" },
-  { name: "Root-Cause Analysis (RCA) & Reliability", level: 93, category: "Reliability", tag: "ZERO DOWNTIME" },
+  { name: "Containerization & Docker", level: 94, category: "DevOps", tag: "PROD READY", filterTarget: "Infrastructure" },
+  { name: "Infrastructure as Code (Terraform)", level: 92, category: "IaC", tag: "AUTOMATED", filterTarget: "Infrastructure" },
+  { name: "CI/CD Workflows (Jenkins / Actions)", level: 90, category: "Pipelines", tag: "OPTIMAL", filterTarget: "Infrastructure" },
+  { name: "AWS Cloud (EC2, S3, Beanstalk)", level: 88, category: "Cloud", tag: "SCALABLE", filterTarget: "Cloud" },
+  { name: "Linux Administration & Kernel Tuning", level: 95, category: "OS", tag: "HARDENED", filterTarget: "Platforms" },
+  { name: "Root-Cause Analysis (RCA) & Reliability", level: 93, category: "Reliability", tag: "ZERO DOWNTIME", filterTarget: "Strengths" },
 ];
 
 const staggerContainer = {
@@ -69,8 +69,22 @@ export default function Skills() {
             {coreGauges.map((g, i) => (
               <motion.div
                 key={g.name}
-                className="panel panel-3d-hover"
-                style={{ padding: "18px 20px", position: "relative", overflow: "hidden" }}
+                role="button"
+                tabIndex={0}
+                className={`panel panel-3d-hover ${activeCategory === g.filterTarget ? "gauge-selected" : ""}`}
+                style={{ padding: "18px 20px", position: "relative", overflow: "hidden", cursor: "pointer" }}
+                title={`Click to filter toolchain modules by ${g.filterTarget}`}
+                onClick={() => {
+                  sfx.playClick();
+                  setActiveCategory((prev) => (prev === g.filterTarget ? "ALL" : g.filterTarget));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    sfx.playClick();
+                    setActiveCategory((prev) => (prev === g.filterTarget ? "ALL" : g.filterTarget));
+                  }
+                }}
                 variants={fadeSlideUp}
                 whileHover={{
                   y: -4,

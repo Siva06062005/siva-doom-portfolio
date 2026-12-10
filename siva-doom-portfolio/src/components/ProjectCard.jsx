@@ -1,11 +1,19 @@
 import { useState, useRef } from "react";
 import { motion, useMotionValue, useTransform, useSpring } from "framer-motion";
-import { ArrowUpRight, ExternalLink } from "lucide-react";
+import { ArrowUpRight, ExternalLink, Activity, Cpu, Sparkles, ChevronRight } from "lucide-react";
+import { useTheme, isSvgAsset } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 
 export default function ProjectCard({ project, index, onInspect }) {
+  const { offSvg } = useTheme();
   const [imgError, setImgError] = useState(false);
+  const [cardTab, setCardTab] = useState("metrics"); // "metrics" | "pipeline" | "highlight"
+  const [highlightIdx, setHighlightIdx] = useState(0);
   const cardRef = useRef(null);
+
+  const hideSvgImage = offSvg && (isSvgAsset(project.image) || imgError);
+  const pipelineStages = (project.architecture || "").split("→").map((s) => s.trim()).filter(Boolean);
+  const highlights = project.highlights || [];
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -66,37 +74,151 @@ export default function ProjectCard({ project, index, onInspect }) {
       <div className="hud-corner hud-tl" />
       <div className="hud-corner hud-tr" />
 
-      <div className="project-image">
-        <motion.img
-          src={imgError ? "/images/hero-placeholder.svg" : project.image}
-          alt={`${project.title} preview`}
-          onError={() => setImgError(true)}
-          loading="lazy"
-          whileHover={{ scale: 1.07 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        />
-        <span className="project-year">{project.year}</span>
+      {hideSvgImage ? (
+        <div className="proj-interactive-stage">
+          <div className="proj-interactive-top">
+            <span className="proj-stage-badge">
+              <span className="badge-pulse" /> SPEC_V{index + 1}.0
+            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span className="proj-stage-year">{project.year}</span>
+              {hasLiveUrl && (
+                <a
+                  href={project.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="live-badge live-badge-inline"
+                  title={`Launch ${project.title} Live Build`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    sfx.playClick();
+                  }}
+                >
+                  <span className="pulse-dot" /> LIVE ↗
+                </a>
+              )}
+            </div>
+          </div>
 
-        {hasLiveUrl && (
-          <a
-            href={project.liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="live-badge"
-            title={`Launch ${project.title} Live Build`}
-            onClick={(e) => {
-              e.stopPropagation();
-              sfx.playClick();
-            }}
+          <div
+            className="proj-interactive-tabs"
+            role="tablist"
+            aria-label={`${project.title} interactive preview`}
+            onClick={(e) => e.stopPropagation()}
           >
-            <span className="pulse-dot" /> LIVE BUILD ↗
-          </a>
-        )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cardTab === "metrics"}
+              className={`proj-tab-btn ${cardTab === "metrics" ? "active" : ""}`}
+              onClick={() => {
+                sfx.playClick();
+                setCardTab("metrics");
+              }}
+            >
+              <Activity size={12} /> METRICS
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cardTab === "pipeline"}
+              className={`proj-tab-btn ${cardTab === "pipeline" ? "active" : ""}`}
+              onClick={() => {
+                sfx.playClick();
+                setCardTab("pipeline");
+              }}
+            >
+              <Cpu size={12} /> PIPELINE
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cardTab === "highlight"}
+              className={`proj-tab-btn ${cardTab === "highlight" ? "active" : ""}`}
+              onClick={() => {
+                sfx.playClick();
+                setCardTab("highlight");
+              }}
+            >
+              <Sparkles size={12} /> WINS
+            </button>
+          </div>
 
-        <div className="project-tactical-tag">
-          <span className="badge-pulse" /> SPEC_V{index + 1}.0
+          <div className="proj-interactive-viewport" onClick={(e) => e.stopPropagation()}>
+            {cardTab === "metrics" && (
+              <div className="proj-mini-metrics">
+                {(project.metrics || []).slice(0, 3).map((m) => (
+                  <div key={m.label} className="proj-mini-metric">
+                    <span>{m.label}</span>
+                    <strong>{m.value}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {cardTab === "pipeline" && (
+              <div className="proj-mini-pipeline">
+                {pipelineStages.map((stage, idx) => (
+                  <span key={stage} className="proj-pipeline-node">
+                    {stage}
+                    {idx < pipelineStages.length - 1 && <ChevronRight size={12} className="accent" />}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {cardTab === "highlight" && (
+              <div className="proj-mini-highlight">
+                <p>{highlights[highlightIdx] || project.description}</p>
+                {highlights.length > 1 && (
+                  <button
+                    type="button"
+                    className="proj-cycle-btn"
+                    onClick={() => {
+                      sfx.playClick();
+                      setHighlightIdx((prev) => (prev + 1) % highlights.length);
+                    }}
+                  >
+                    Next Win ({highlightIdx + 1}/{highlights.length}) →
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="project-image">
+          <motion.img
+            src={imgError ? "/images/hero-placeholder.svg" : project.image}
+            alt={`${project.title} preview`}
+            onError={() => setImgError(true)}
+            loading="lazy"
+            whileHover={{ scale: 1.07 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          />
+          <span className="project-year">{project.year}</span>
+
+          {hasLiveUrl && (
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="live-badge"
+              title={`Launch ${project.title} Live Build`}
+              onClick={(e) => {
+                e.stopPropagation();
+                sfx.playClick();
+              }}
+            >
+              <span className="pulse-dot" /> LIVE BUILD ↗
+            </a>
+          )}
+
+          <div className="project-tactical-tag">
+            <span className="badge-pulse" /> SPEC_V{index + 1}.0
+          </div>
+        </div>
+      )}
 
       <div className="project-body">
         <span className="eyebrow">{project.category}</span>

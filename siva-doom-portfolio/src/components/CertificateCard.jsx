@@ -1,11 +1,15 @@
 import { useState, useRef } from "react";
 import { motion, useMotionValue, useTransform, useSpring } from "framer-motion";
-import { ArrowUpRight, ExternalLink, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { ArrowUpRight, ExternalLink, ShieldCheck, Copy, Check } from "lucide-react";
+import { useTheme, isSvgAsset } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 
-export default function CertificateCard({ certificate, index, onInspect, isSwipeable = false, onSwipe }) {
+export default function CertificateCard({ certificate, index, onInspect }) {
+  const { offSvg } = useTheme();
   const [imgError, setImgError] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const cardRef = useRef(null);
+  const hideSvgImage = offSvg && (isSvgAsset(certificate.image) || imgError);
 
   // 3D Magnetic Tilt Physics identical to ProjectCard
   const x = useMotionValue(0);
@@ -65,40 +69,66 @@ export default function CertificateCard({ certificate, index, onInspect, isSwipe
       <div className="hud-corner hud-tl" />
       <div className="hud-corner hud-tr" />
 
-      {/* Certificate Image Banner */}
-      <div className="project-image">
-        <motion.img
-          src={imgError ? "/images/hero-placeholder.svg" : certificate.image}
-          alt={`${certificate.title} banner`}
-          onError={() => setImgError(true)}
-          loading="lazy"
-          whileHover={{ scale: 1.05 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        />
-        <span className="project-year">{certificate.year || certificate.issueDate}</span>
-
-        {/* Live Verified Credential Link Badge */}
-        {certificate.credentialUrl && (
-          <a
-            href={certificate.credentialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="live-badge"
-            title={`View ${certificate.title} in Google Drive`}
-            onClick={(e) => {
-              e.stopPropagation();
-              sfx.playClick();
-            }}
-          >
-            <span className="pulse-dot" /> VERIFIED CREDENTIAL ↗
-          </a>
-        )}
-
-        {/* Tactical Badge Tag */}
-        <div className="project-tactical-tag">
-          <span className="badge-pulse" /> CERT_0{(index ?? 0) + 1}.0
+      {/* Certificate Image Banner OR Interactive Verification Header */}
+      {hideSvgImage ? (
+        <div className="cert-interactive-card-head" style={{ borderColor: certificate.color || "var(--border)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span className="cert-card-tag" style={{ color: certificate.color || "var(--accent-secondary)" }}>
+              <ShieldCheck size={13} /> CERT_0{(index ?? 0) + 1}.0 • {certificate.year || certificate.issueDate}
+            </span>
+            {certificate.code && (
+              <button
+                type="button"
+                className="cert-copy-code-btn"
+                style={{ borderColor: certificate.color || "var(--border)", color: certificate.color || "var(--accent-secondary)" }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sfx.playClick();
+                  navigator?.clipboard?.writeText?.(certificate.code).catch(() => {});
+                  setCopiedCode(true);
+                  setTimeout(() => setCopiedCode(false), 1800);
+                }}
+              >
+                {copiedCode ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copiedCode ? "COPIED" : certificate.code}</span>
+              </button>
+            )}
+          </div>
+          <p className="cert-dossier-impact-mini">{certificate.engineeringImpact}</p>
         </div>
-      </div>
+      ) : (
+        <div className="project-image">
+          <motion.img
+            src={imgError ? "/images/hero-placeholder.svg" : certificate.image}
+            alt={`${certificate.title} banner`}
+            onError={() => setImgError(true)}
+            loading="lazy"
+            whileHover={{ scale: 1.05 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          />
+          <span className="project-year">{certificate.year || certificate.issueDate}</span>
+
+          {certificate.credentialUrl && (
+            <a
+              href={certificate.credentialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="live-badge"
+              title={`View ${certificate.title} in Google Drive`}
+              onClick={(e) => {
+                e.stopPropagation();
+                sfx.playClick();
+              }}
+            >
+              <span className="pulse-dot" /> VERIFIED CREDENTIAL ↗
+            </a>
+          )}
+
+          <div className="project-tactical-tag">
+            <span className="badge-pulse" /> CERT_0{(index ?? 0) + 1}.0
+          </div>
+        </div>
+      )}
 
       {/* Card Body */}
       <div className="project-body">

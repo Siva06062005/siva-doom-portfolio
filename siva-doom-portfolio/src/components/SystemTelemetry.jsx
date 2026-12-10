@@ -10,7 +10,7 @@ const IST_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 });
 
 export default function SystemTelemetry() {
-  const { theme } = useTheme();
+  const { theme, offSvg } = useTheme();
   const [time, setTime] = useState(() => IST_FORMATTER.format(new Date()));
   const [uptime, setUptime] = useState(0);
   const [ping, setPing] = useState(12);
@@ -58,7 +58,10 @@ export default function SystemTelemetry() {
         </div>
         <div className="telemetry-item">
           <span className="telemetry-label">MODE:</span>
-          <strong>{theme === "ironman" ? "IRONMAN ARC HUD" : "DOOM TERMINAL"}</strong>
+          <strong>
+            {theme === "ironman" ? "IRONMAN ARC HUD" : "DOOM TERMINAL"}
+            {offSvg ? " // NO-SVG" : ""}
+          </strong>
         </div>
       </div>
     </div>

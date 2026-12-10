@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Layers, Cpu, ExternalLink, ShieldCheck, FileCheck, CheckCircle2 } from "lucide-react";
+import { X, ExternalLink, ShieldCheck, FileCheck, CheckCircle2, Copy, Check } from "lucide-react";
+import { useTheme, isSvgAsset } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 
 export default function CertificateModal({ certificate, onClose }) {
+  const { offSvg } = useTheme();
   const [imgErr, setImgErr] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const hideSvgImage = Boolean(certificate && offSvg && (isSvgAsset(certificate.image) || imgErr));
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -62,18 +67,48 @@ export default function CertificateModal({ certificate, onClose }) {
               </button>
             </div>
 
-            {/* Modal Image Banner */}
-            <div className="modal-image-wrap" style={{ position: "relative", borderRadius: "8px", overflow: "hidden", marginBottom: "20px" }}>
-              <img
-                src={imgErr ? "/images/hero-placeholder.svg" : certificate.image}
-                alt={certificate.title}
-                onError={() => setImgErr(true)}
-                style={{ width: "100%", maxHeight: "280px", objectFit: "cover" }}
-              />
-              <span className="project-year" style={{ position: "absolute", bottom: "12px", right: "12px", background: "rgba(0,0,0,0.8)", padding: "4px 10px", borderRadius: "4px", fontSize: "0.75rem", fontFamily: "var(--font-mono)" }}>
-                {certificate.year}
-              </span>
-            </div>
+            {/* Modal Image Banner OR Interactive Verification Strip */}
+            {hideSvgImage ? (
+              <div className="modal-interactive-strip" style={{ borderColor: certificate.color }}>
+                <div>
+                  <span className="eyebrow" style={{ color: certificate.color }}>
+                    {certificate.issuer} // {certificate.category}
+                  </span>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "4px" }}>
+                    ISSUED: <strong>{certificate.issueDate || certificate.year}</strong> • STATUS:{" "}
+                    <strong style={{ color: "var(--accent-secondary)" }}>{certificate.status || "VERIFIED"}</strong>
+                  </div>
+                </div>
+                {certificate.code && (
+                  <button
+                    type="button"
+                    className="cert-copy-code-btn"
+                    style={{ borderColor: certificate.color, color: certificate.color }}
+                    onClick={() => {
+                      sfx.playClick();
+                      navigator?.clipboard?.writeText?.(certificate.code).catch(() => {});
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    }}
+                  >
+                    {copied ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{copied ? "COPIED ID" : certificate.code}</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="modal-image-wrap" style={{ position: "relative", borderRadius: "8px", overflow: "hidden", marginBottom: "20px" }}>
+                <img
+                  src={imgErr ? "/images/hero-placeholder.svg" : certificate.image}
+                  alt={certificate.title}
+                  onError={() => setImgErr(true)}
+                  style={{ width: "100%", maxHeight: "280px", objectFit: "cover" }}
+                />
+                <span className="project-year" style={{ position: "absolute", bottom: "12px", right: "12px", background: "rgba(0,0,0,0.8)", padding: "4px 10px", borderRadius: "4px", fontSize: "0.75rem", fontFamily: "var(--font-mono)" }}>
+                  {certificate.year}
+                </span>
+              </div>
+            )}
 
             {/* Definition Section */}
             <div className="modal-section" style={{ marginBottom: "16px" }}>

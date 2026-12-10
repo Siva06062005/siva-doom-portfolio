@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Layers, Cpu, Activity, ExternalLink, Github, ShieldCheck } from "lucide-react";
+import { useTheme, isSvgAsset } from "../context/ThemeContext";
 import { profile } from "../data/portfolio";
 import { sfx } from "../utils/sfx";
 
@@ -15,7 +16,12 @@ const sectionItemVariant = {
 };
 
 export default function ProjectModal({ project, onClose }) {
+  const { offSvg } = useTheme();
   const [imgErr, setImgErr] = useState(false);
+  const [activeStage, setActiveStage] = useState(0);
+
+  const hideSvgImage = Boolean(project && offSvg && (isSvgAsset(project.image) || imgErr));
+  const archStages = (project?.architecture || "").split("→").map((s) => s.trim()).filter(Boolean);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -85,14 +91,41 @@ export default function ProjectModal({ project, onClose }) {
               initial="hidden"
               animate="visible"
             >
-              <motion.div className="modal-image-wrap" variants={sectionItemVariant}>
-                <img
-                  src={imgErr ? "/images/hero-placeholder.svg" : project.image}
-                  alt={`${project.title} preview`}
-                  onError={() => setImgErr(true)}
-                />
-                <div className="scanline" />
-              </motion.div>
+              {hideSvgImage ? (
+                <motion.div className="modal-interactive-strip modal-pipeline-map" variants={sectionItemVariant}>
+                  <div className="modal-pipeline-header">
+                    <span className="eyebrow">INTERACTIVE TOPOLOGY // CLICK ANY NODE</span>
+                    <span className="modal-pipeline-step">
+                      STAGE {String(activeStage + 1).padStart(2, "0")} / {String(Math.max(1, archStages.length)).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <div className="modal-pipeline-nodes">
+                    {archStages.map((stage, idx) => (
+                      <button
+                        key={stage}
+                        type="button"
+                        onClick={() => {
+                          sfx.playClick();
+                          setActiveStage(idx);
+                        }}
+                        className={`modal-pipeline-node-btn ${activeStage === idx ? "active" : ""}`}
+                      >
+                        <span className="node-idx">0{idx + 1}</span>
+                        <span>{stage}</span>
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div className="modal-image-wrap" variants={sectionItemVariant}>
+                  <img
+                    src={imgErr ? "/images/hero-placeholder.svg" : project.image}
+                    alt={`${project.title} preview`}
+                    onError={() => setImgErr(true)}
+                  />
+                  <div className="scanline" />
+                </motion.div>
+              )}
 
               {Boolean(project.liveUrl && project.liveUrl.trim() !== "") && (
                 <motion.div className="modal-section live-url-banner" variants={sectionItemVariant}>

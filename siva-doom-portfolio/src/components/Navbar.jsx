@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
-import { Menu, X, Volume2, VolumeX, Music, SquareTerminal, Bot, Gamepad2 } from "lucide-react";
+import { Menu, X, Volume2, VolumeX, Music, SquareTerminal, Bot, Gamepad2, ImageOff, Image } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SystemTelemetry from "./SystemTelemetry";
 import VoiceAssistant from "./VoiceAssistant";
+import { useTheme } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 
 const navSections = [
@@ -50,6 +51,7 @@ const mobileLinkVariants = {
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { offSvg, toggleOffSvg } = useTheme();
   const [open, setOpen] = useState(false);
   const [sfxOn, setSfxOn] = useState(() => sfx.enabled);
   const [musicOn, setMusicOn] = useState(() => sfx.bgmPlaying);
@@ -138,6 +140,11 @@ export default function Navbar() {
     const isPlaying = sfx.toggleBgm();
     setMusicOn(isPlaying);
     setSfxOn(sfx.enabled);
+  };
+
+  const handleToggleOffSvg = () => {
+    sfx.playClick();
+    toggleOffSvg();
   };
 
   return (
@@ -285,6 +292,20 @@ export default function Navbar() {
           </motion.button>
 
           <motion.button
+            className={`sfx-toggle-btn ${offSvg ? "off-svg-active" : ""}`}
+            onClick={handleToggleOffSvg}
+            onMouseEnter={() => sfx.playHover()}
+            title={offSvg ? "OFF SVG is ON — click to show SVG images" : "Turn ON 'OFF SVG' to replace SVG images with interactive panels"}
+            aria-label="Toggle OFF SVG mode"
+            aria-pressed={offSvg}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            {offSvg ? <ImageOff size={16} /> : <Image size={16} />}
+            <span>{offSvg ? "OFF SVG: ON" : "OFF SVG"}</span>
+          </motion.button>
+
+          <motion.button
             className="sfx-toggle-btn"
             onClick={toggleSfx}
             onMouseEnter={() => sfx.playHover()}
@@ -378,6 +399,19 @@ export default function Navbar() {
                 >
                   <Bot size={16} />
                   <span className="voice-btn-label">// VERONICA</span>
+                </button>
+              </motion.div>
+
+              <motion.div variants={mobileLinkVariants}>
+                <button
+                  type="button"
+                  className={`sfx-toggle-btn ${offSvg ? "off-svg-active" : ""}`}
+                  onClick={handleToggleOffSvg}
+                  aria-pressed={offSvg}
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  {offSvg ? <ImageOff size={16} /> : <Image size={16} />}
+                  <span>{offSvg ? "OFF SVG: ON" : "OFF SVG"}</span>
                 </button>
               </motion.div>
 

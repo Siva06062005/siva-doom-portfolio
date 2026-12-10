@@ -7,7 +7,11 @@ import {
   Hash,
   Eye,
   CheckCircle2,
+  Copy,
+  Check,
+  Cpu,
 } from "lucide-react";
+import { useTheme, isSvgAsset } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 
 function hexToRgba(hex, alpha) {
@@ -25,12 +29,26 @@ export default function CertificateShowcaseCard({
   cardRef: externalCardRef,
   bodyRef,
 }) {
+  const { offSvg } = useTheme();
   const [imgError, setImgError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [panelTab, setPanelTab] = useState("impact"); // "impact" | "verify"
+  const [copiedCode, setCopiedCode] = useState(false);
   const internalCardRef = useRef(null);
 
+  const hideSvgImage = offSvg && (isSvgAsset(certificate.image) || imgError);
   const num = String(index + 1).padStart(2, "0");
   const accent = certificate.color || "#39e68b";
+
+  const handleCopyCode = (e) => {
+    e.stopPropagation();
+    sfx.playClick();
+    if (certificate.code && navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(certificate.code).catch(() => {});
+    }
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1800);
+  };
 
   // Transparent cyber glass background — reveals ambient page background with high-contrast tactical glow
   const cardBg = [
@@ -177,31 +195,118 @@ export default function CertificateShowcaseCard({
           </div>
         </div>
 
-        {/* Right Column: Certificate Preview Document */}
+        {/* Right Column: Certificate Preview Document OR Interactive Dossier Panel (when OFF SVG is active) */}
         <div className="cert-showcase-image-wrap">
-          <div
-            className="cert-preview-frame"
-            style={{ borderColor: hexToRgba(accent, 0.3) }}
-            onClick={() => {
-              sfx.playClick();
-              onInspect(certificate);
-            }}
-            title="Click to inspect credential preview"
-          >
-            <motion.img
-              src={imgError ? "/images/hero-placeholder.svg" : certificate.image}
-              alt={`${certificate.title} certificate preview`}
-              className="cert-showcase-preview-img"
-              onError={() => setImgError(true)}
-              loading="lazy"
-              animate={isHovered ? { scale: 1.05 } : { scale: 1 }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            />
-            <div className="cert-preview-overlay-hint">
-              <Eye size={16} />
-              <span>CLICK TO INSPECT</span>
+          {hideSvgImage ? (
+            <div
+              className="cert-interactive-dossier"
+              style={{ borderColor: hexToRgba(accent, 0.42) }}
+            >
+              <div className="cert-dossier-tabs" role="tablist" aria-label="Credential preview mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panelTab === "impact"}
+                  className={`cert-dossier-tab ${panelTab === "impact" ? "active" : ""}`}
+                  style={panelTab === "impact" ? { borderColor: accent, color: accent } : undefined}
+                  onClick={() => {
+                    sfx.playClick();
+                    setPanelTab("impact");
+                  }}
+                >
+                  <Cpu size={12} /> IMPACT
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panelTab === "verify"}
+                  className={`cert-dossier-tab ${panelTab === "verify" ? "active" : ""}`}
+                  style={panelTab === "verify" ? { borderColor: accent, color: accent } : undefined}
+                  onClick={() => {
+                    sfx.playClick();
+                    setPanelTab("verify");
+                  }}
+                >
+                  <ShieldCheck size={12} /> VERIFY ID
+                </button>
+              </div>
+
+              {panelTab === "impact" ? (
+                <div className="cert-dossier-body">
+                  <span className="cert-dossier-kicker" style={{ color: accent }}>
+                    // PRODUCTION IMPACT
+                  </span>
+                  <p className="cert-dossier-text">{certificate.engineeringImpact}</p>
+                </div>
+              ) : (
+                <div className="cert-dossier-body">
+                  <span className="cert-dossier-kicker" style={{ color: accent }}>
+                    // CRYPTOGRAPHIC RECORD
+                  </span>
+                  <div className="cert-dossier-kv">
+                    <span>ISSUER</span>
+                    <strong>{certificate.issuer}</strong>
+                  </div>
+                  <div className="cert-dossier-kv">
+                    <span>ISSUED</span>
+                    <strong>{certificate.issueDate}</strong>
+                  </div>
+                  {certificate.code && (
+                    <div className="cert-dossier-kv">
+                      <span>CREDENTIAL ID</span>
+                      <button
+                        type="button"
+                        className="cert-copy-code-btn"
+                        style={{ borderColor: hexToRgba(accent, 0.45), color: accent }}
+                        onClick={handleCopyCode}
+                        title="Copy credential ID"
+                      >
+                        {copiedCode ? <Check size={12} /> : <Copy size={12} />}
+                        <span>{copiedCode ? "COPIED" : certificate.code}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="cert-dossier-inspect-bar"
+                style={{ borderColor: hexToRgba(accent, 0.35), color: accent }}
+                onClick={() => {
+                  sfx.playClick();
+                  onInspect(certificate);
+                }}
+              >
+                <Eye size={14} />
+                <span>OPEN FULL SPEC DOSSIER</span>
+              </button>
             </div>
-          </div>
+          ) : (
+            <div
+              className="cert-preview-frame"
+              style={{ borderColor: hexToRgba(accent, 0.3) }}
+              onClick={() => {
+                sfx.playClick();
+                onInspect(certificate);
+              }}
+              title="Click to inspect credential preview"
+            >
+              <motion.img
+                src={imgError ? "/images/hero-placeholder.svg" : certificate.image}
+                alt={`${certificate.title} certificate preview`}
+                className="cert-showcase-preview-img"
+                onError={() => setImgError(true)}
+                loading="lazy"
+                animate={isHovered ? { scale: 1.05 } : { scale: 1 }}
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              />
+              <div className="cert-preview-overlay-hint">
+                <Eye size={16} />
+                <span>CLICK TO INSPECT</span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </article>
