@@ -190,6 +190,10 @@ class SoundEngine {
     });
   }
 
+  playSuccess() {
+    this.playAccessGranted();
+  }
+
   playAccessDenied() {
     this.playFileOrFallback("access_denied.mp3", () => {
       this.playTone(180, 0.12, "sawtooth", 0.09);

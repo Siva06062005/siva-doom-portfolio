@@ -12,9 +12,10 @@ export default function ScrambleText({ text, duration = 650, delay = 100, classN
     if (!isInView || !text) return;
 
     let frame = 0;
-    const totalFrames = Math.floor(duration / 30);
-    const timeout = setTimeout(() => {
-      const interval = setInterval(() => {
+    const totalFrames = Math.max(1, Math.floor(duration / 30));
+    let intervalId = null;
+    const timeoutId = setTimeout(() => {
+      intervalId = setInterval(() => {
         frame++;
         const progress = frame / totalFrames;
         const revealedChars = Math.floor(progress * text.length);
@@ -32,14 +33,16 @@ export default function ScrambleText({ text, duration = 650, delay = 100, classN
 
         if (frame >= totalFrames) {
           setDisplayText(text);
-          clearInterval(interval);
+          clearInterval(intervalId);
+          intervalId = null;
         }
       }, 30);
-
-      return () => clearInterval(interval);
     }, delay);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
+    };
   }, [isInView, text, duration, delay]);
 
   return (

@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Mail, MapPin, Phone, ArrowRight, Download, ShieldCheck, Award, FileText, SquareTerminal } from "lucide-react";
 import { motion } from "framer-motion";
 import PageShell from "../components/PageShell";
-import ResumeModal from "../components/ResumeModal";
 import MagneticButton from "../components/MagneticButton";
 import SectionDivider from "../components/SectionDivider";
 import resumePdf from "../components/Siva Resume.pdf";
 import { profile, education } from "../data/portfolio";
 import { sfx } from "../utils/sfx";
+
+const ResumeModal = lazy(() => import("../components/ResumeModal"));
 
 const staggerContainer = {
   hidden: {},
@@ -48,6 +49,8 @@ export default function About() {
             <img
               src="/images/Profile.jpeg"
               alt="Siva S profile portrait"
+              loading="lazy"
+              decoding="async"
               style={{ objectFit: "cover", width: "100%", height: "100%" }}
             />
             <motion.div
@@ -205,7 +208,11 @@ export default function About() {
       </section>
 
       {/* Resume Dossier Modal */}
-      <ResumeModal isOpen={showResume} onClose={() => setShowResume(false)} />
+      {showResume && (
+        <Suspense fallback={null}>
+          <ResumeModal isOpen={showResume} onClose={() => setShowResume(false)} />
+        </Suspense>
+      )}
     </PageShell>
   );
 }

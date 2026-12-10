@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -8,22 +7,18 @@ import {
   ShieldCheck,
   Github,
   Download,
-  Activity,
-  Cpu,
-  Layers,
-  Sparkles,
-  ExternalLink,
   FileText,
 } from "lucide-react";
-import { motion, useInView, useMotionValue, useTransform } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import { profile, stats, projects } from "../data/portfolio";
 import ProjectCard from "../components/ProjectCard";
-import ProjectModal from "../components/ProjectModal";
-import ResumeModal from "../components/ResumeModal";
 import MagneticButton from "../components/MagneticButton";
 import SectionDivider from "../components/SectionDivider";
 import resumePdf from "../components/Siva Resume.pdf";
 import { sfx } from "../utils/sfx";
+
+const ProjectModal = lazy(() => import("../components/ProjectModal"));
+const ResumeModal = lazy(() => import("../components/ResumeModal"));
 
 /* ── Reusable animation variants ───────────────────────────── */
 const staggerContainer = {
@@ -106,15 +101,21 @@ function AnimatedCounter({ value, suffix = "", duration = 1.5 }) {
     const startTime = performance.now();
     const isFloat = numericMatch[0].includes(".");
 
+    let rafId = null;
     const animate = (now) => {
       const elapsed = (now - startTime) / 1000;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       const current = eased * target;
       setDisplay(`${prefix}${isFloat ? current.toFixed(1) : Math.round(current)}${rest}${suffix}`);
-      if (progress < 1) requestAnimationFrame(animate);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [isInView, value, suffix, duration]);
 
   return <span ref={ref}>{display}</span>;
@@ -125,12 +126,20 @@ export default function Home() {
   const [showResume, setShowResume] = useState(false);
   const [termOutput, setTermOutput] = useState("siva@production:~$");
   const [isDeploying, setIsDeploying] = useState(false);
+  const deployTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (deployTimerRef.current) clearTimeout(deployTimerRef.current);
+    };
+  }, []);
 
   const handleSimulateDeploy = () => {
+    if (isDeploying) return;
     sfx.playKeypress();
     setIsDeploying(true);
     setTermOutput("Running: terraform plan && terraform apply...");
-    setTimeout(() => {
+    deployTimerRef.current = setTimeout(() => {
       sfx.playSuccess();
       setTermOutput("[SUCCESS] 12 Cloud Nodes Provisioned. Latency 14ms.");
       setIsDeploying(false);
@@ -275,6 +284,8 @@ export default function Home() {
               <img
                 src="/images/Siva.jpg"
                 alt="Siva S — DevOps Engineer"
+                fetchpriority="high"
+                decoding="async"
               />
 
               {/* Telemetry HUD Data Chips */}
@@ -483,13 +494,21 @@ export default function Home() {
       </section>
 
       {/* Resume Modal */}
-      <ResumeModal isOpen={showResume} onClose={() => setShowResume(false)} />
+      {showResume && (
+        <Suspense fallback={null}>
+          <ResumeModal isOpen={showResume} onClose={() => setShowResume(false)} />
+        </Suspense>
+      )}
 
       {/* Project Specs Modal */}
-      <ProjectModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-      />
+      {selectedProject && (
+        <Suspense fallback={null}>
+          <ProjectModal
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

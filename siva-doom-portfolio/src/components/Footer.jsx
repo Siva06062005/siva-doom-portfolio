@@ -32,7 +32,7 @@ export default function Footer() {
           transition={{ duration: 0.6 }}
         >
           <div className="footer-brand">
-            <img src="/images/logo.png" alt="SIVA Logo" className="footer-logo-img" />
+            <img src="/images/logo.png" alt="SIVA Logo" className="footer-logo-img" loading="lazy" decoding="async" />
             <span>SIVA<span className="accent">.</span>S</span>
           </div>
           <p>
@@ -54,7 +54,13 @@ export default function Footer() {
               target={href.startsWith("http") ? "_blank" : undefined}
               rel={href.startsWith("http") ? "noreferrer" : undefined}
               aria-label={label}
-              onClick={() => sfx.playClick()}
+              onClick={(e) => {
+                sfx.playClick();
+                if (href === "#top") {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
               variants={iconVariant}
               whileHover={{
                 y: -4,

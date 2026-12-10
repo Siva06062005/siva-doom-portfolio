@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import PageShell from "../components/PageShell";
 import ProjectCard from "../components/ProjectCard";
-import ProjectModal from "../components/ProjectModal";
 import { projects } from "../data/portfolio";
 import { sfx } from "../utils/sfx";
+
+const ProjectModal = lazy(() => import("../components/ProjectModal"));
 
 const projectTabs = [
   { id: "ALL", label: "ALL BUILDS" },
@@ -175,10 +176,14 @@ export default function Projects() {
       </section>
 
       {/* Project Specs Modal */}
-      <ProjectModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-      />
+      {selectedProject && (
+        <Suspense fallback={null}>
+          <ProjectModal
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+          />
+        </Suspense>
+      )}
     </PageShell>
   );
 }

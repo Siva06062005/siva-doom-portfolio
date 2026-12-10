@@ -104,17 +104,10 @@ export default function ProjectCard({ project, index, onInspect }) {
         <p>{project.shortDescription || project.description}</p>
 
         <div className="chips">
-          {(project.technologies || project.stack || []).slice(0, 6).map((s, si) => (
-            <motion.span
-              className="chip"
-              key={s}
-              initial={{ opacity: 0, scale: 0.7 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.05 * si, type: "spring", stiffness: 400 }}
-            >
+          {(project.technologies || project.stack || []).slice(0, 6).map((s) => (
+            <span className="chip" key={s}>
               {s}
-            </motion.span>
+            </span>
           ))}
         </div>
 

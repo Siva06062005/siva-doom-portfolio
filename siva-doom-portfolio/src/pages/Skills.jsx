@@ -95,18 +95,20 @@ export default function Skills() {
                 <h3 style={{ fontSize: "0.95rem", margin: "0 0 12px", fontFamily: "var(--font-display)" }}>
                   {g.name}
                 </h3>
-                {/* Gauge Progress Bar */}
+                {/* Gauge Progress Bar (GPU scaleX instead of layout-triggering width) */}
                 <div style={{ height: "6px", background: "rgba(0,0,0,0.5)", borderRadius: "3px", overflow: "hidden", border: "1px solid var(--border-subtle)" }}>
                   <motion.div
                     style={{
+                      width: `${g.level}%`,
                       height: "100%",
+                      transformOrigin: "left",
                       background: "linear-gradient(90deg, #22d1ee, #39e68b)",
                       boxShadow: "0 0 10px #39e68b",
                     }}
-                    initial={{ width: 0 }}
-                    whileInView={{ width: `${g.level}%` }}
+                    initial={{ scaleX: 0 }}
+                    whileInView={{ scaleX: 1 }}
                     viewport={{ once: true }}
-                    transition={{ duration: 1.2, delay: 0.3 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 1.0, delay: 0.2 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
                   />
                 </div>
                 {/* Glowing pulse at the end of bar */}

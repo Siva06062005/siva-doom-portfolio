@@ -1,44 +1,33 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../context/ThemeContext";
 
+const IST_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
 export default function SystemTelemetry() {
   const { theme } = useTheme();
-  const [time, setTime] = useState("");
+  const [time, setTime] = useState(() => IST_FORMATTER.format(new Date()));
   const [uptime, setUptime] = useState(0);
   const [ping, setPing] = useState(12);
 
   useEffect(() => {
-    // Live IST Clock
-    const updateClock = () => {
-      const now = new Date();
-      const options = {
-        timeZone: "Asia/Kolkata",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      };
-      setTime(new Intl.DateTimeFormat("en-GB", options).format(now));
-    };
-
-    updateClock();
-    const interval = setInterval(updateClock, 1000);
-
-    // Uptime Counter
-    const uptimeInterval = setInterval(() => {
+    let tick = 0;
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      tick++;
+      setTime(IST_FORMATTER.format(new Date()));
       setUptime((prev) => prev + 1);
+      if (tick % 4 === 0) {
+        setPing(Math.floor(10 + Math.random() * 8));
+      }
     }, 1000);
 
-    // Dynamic Ping jitter
-    const pingInterval = setInterval(() => {
-      setPing(Math.floor(10 + Math.random() * 8));
-    }, 4000);
-
-    return () => {
-      clearInterval(interval);
-      clearInterval(uptimeInterval);
-      clearInterval(pingInterval);
-    };
+    return () => clearInterval(interval);
   }, []);
 
   const formatUptime = (secs) => {

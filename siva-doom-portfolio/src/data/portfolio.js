@@ -76,7 +76,9 @@ export const skillGroups = [
   }
 ];
 
-export { projects } from "./projects";
+import { projects } from "./projects";
+
+export { projects };
 export { certificates, getCertificates, getCertificateById } from "./certificates";
 
 export const experience = [

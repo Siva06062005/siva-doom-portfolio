@@ -3,8 +3,8 @@
 // Tactical Voice Directives, Telemetry Diagnostics, Autonomous Control
 // ═══════════════════════════════════════════════════════════════════
 
-import { profile, projects, skillGroups, experience, education } from "../data/portfolio";
-import { lookupEncyclopedia, encyclopedia } from "../data/encyclopedia";
+import { profile } from "../data/portfolio";
+import { lookupEncyclopedia } from "../data/encyclopedia";
 
 function getTimeBasedGreeting() {
   const hour = new Date().getHours();
@@ -24,7 +24,7 @@ function cleanSpeech(raw) {
   if (!raw) return "";
   return raw
     .toLowerCase()
-    .replace(/[.,?!'"`;:(){}\[\]]/g, "")
+    .replace(/[.,?!'"`;:(){}[\]]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -39,7 +39,7 @@ function hasMatch(input, phrases) {
 /**
  * Internal matcher for all specific tactical, status, Grok, and portfolio directives.
  */
-function evaluateVoiceCommand(input, rawTranscript) {
+function evaluateVoiceCommand(input) {
   const greeting = getTimeBasedGreeting();
 
   // ─────────────────────────────────────────────────────────────
@@ -767,7 +767,7 @@ export function processVoiceCommand(rawTranscript) {
   const input = cleanSpeech(rawTranscript);
   if (!input) return null;
 
-  const matched = evaluateVoiceCommand(input, rawTranscript);
+  const matched = evaluateVoiceCommand(input);
   if (matched) {
     return {
       ...matched,

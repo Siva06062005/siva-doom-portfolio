@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Mic, MicOff, Volume2, VolumeX, X, Send, Bot, MessageSquare, Cpu } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX, X, Send, Bot } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { sfx } from "../utils/sfx";
 import { processVoiceCommand } from "../utils/voiceCommands";
-import { detectBestEngine, queryVeronica, activeEngine } from "../services/ollamaService";
+import { detectBestEngine, queryVeronica } from "../services/ollamaService";
 
 // ═══════════════════════════════════════════════════════════════════
 // SIVA S PORTFOLIO — VERONICA AI VOICE ASSISTANT & CHATBOT
@@ -27,11 +28,20 @@ export default function VoiceAssistant() {
   const [currentEngine, setCurrentEngine] = useState("tactical");
   const [isThinking, setIsThinking] = useState(false);
   const [textInput, setTextInput] = useState("");
+  const engineProbedRef = useRef(false);
 
-  // Detect best AI engine on mount (Gemini → Ollama → Tactical)
+  // Detect best AI engine lazily only when Veronica is opened (avoids startup network lag)
   useEffect(() => {
-    detectBestEngine().then((engine) => setCurrentEngine(engine));
-  }, []);
+    if (!isOpen || engineProbedRef.current) return;
+    engineProbedRef.current = true;
+    let active = true;
+    detectBestEngine().then((engine) => {
+      if (active) setCurrentEngine(engine);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   // Dynamic time-aware initial greeting
   const [messages, setMessages] = useState(() => {
@@ -602,142 +612,145 @@ export default function VoiceAssistant() {
         )}
       </button>
 
-      {/* ── Floating Chatbot & Tactical HUD Panel ───────────────── */}
-      {isOpen && (
-        <div className={`voice-transcript voice-chatbot-panel ${status}`}>
-          {/* Header Controls */}
-          <div className="voice-transcript-header">
-            <div className="voice-chatbot-header-left">
-              <span className="voice-access-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22d1ee", boxShadow: "0 0 8px #22d1ee" }} />
-                VERONICA
-              </span>
-              <span className="voice-mode-tag">
-                {isSessionActive ? "VOICE ACTIVE" : "ONLINE"}
-              </span>
-            </div>
+      {/* ── Floating Chatbot & Tactical HUD Panel (Portal avoids hidden desktop-nav parent on mobile) ── */}
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className={`voice-transcript voice-chatbot-panel ${status}`} data-engine={currentEngine}>
+            {/* Header Controls */}
+            <div className="voice-transcript-header">
+              <div className="voice-chatbot-header-left">
+                <span className="voice-access-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22d1ee", boxShadow: "0 0 8px #22d1ee" }} />
+                  VERONICA
+                </span>
+                <span className="voice-mode-tag">
+                  {isSessionActive ? "VOICE ACTIVE" : "ONLINE"}
+                </span>
+              </div>
 
-            <div className="voice-chatbot-header-actions">
-              {/* Mic Toggle Button */}
-              {hasSpeechRecognition && (
+              <div className="voice-chatbot-header-actions">
+                {/* Mic Toggle Button */}
+                {hasSpeechRecognition && (
+                  <button
+                    type="button"
+                    className={`voice-ctrl-btn ${isSessionActive ? "active" : ""}`}
+                    onClick={toggleMicInHUD}
+                    title={isSessionActive ? "Disable Live Microphone" : "Enable Live Microphone"}
+                    aria-label="Toggle microphone"
+                  >
+                    {isSessionActive ? <Mic size={13} /> : <MicOff size={13} />}
+                  </button>
+                )}
+
+                {/* TTS Audio Mute Button */}
                 <button
                   type="button"
-                  className={`voice-ctrl-btn ${isSessionActive ? "active" : ""}`}
-                  onClick={toggleMicInHUD}
-                  title={isSessionActive ? "Disable Live Microphone" : "Enable Live Microphone"}
-                  aria-label="Toggle microphone"
+                  className={`voice-ctrl-btn ${voiceMuted ? "muted" : ""}`}
+                  onClick={toggleMuteTTS}
+                  title={voiceMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}
+                  aria-label="Toggle voice sound"
                 >
-                  {isSessionActive ? <Mic size={13} /> : <MicOff size={13} />}
+                  {voiceMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
                 </button>
+
+                {/* Close Button */}
+                <button
+                  type="button"
+                  className="voice-transcript-close"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close Veronica panel"
+                  title="Close panel"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+
+            {/* Chat Messages Stream */}
+            <div className="voice-chat-messages">
+              {messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`voice-chat-bubble-row ${msg.sender === "user" ? "user-row" : "ai-row"}`}
+                >
+                  <div className={`voice-chat-bubble ${msg.sender}`}>
+                    <div className="voice-chat-bubble-meta">
+                      <span className="voice-chat-author">
+                        {msg.sender === "user" ? "YOU" : "VERONICA"}
+                      </span>
+                      <span className="voice-chat-time">{msg.time}</span>
+                    </div>
+                    <p className="voice-chat-text">{msg.text}</p>
+                  </div>
+                </div>
+              ))}
+
+              {isThinking && (
+                <div className="voice-chat-bubble-row ai-row">
+                  <div className="voice-chat-bubble ai" style={{ opacity: 0.9, borderLeft: "2px solid #22d1ee" }}>
+                    <div className="voice-chat-bubble-meta">
+                      <span className="voice-chat-author" style={{ color: "#22d1ee" }}>
+                        VERONICA
+                      </span>
+                      <span className="voice-chat-time">THINKING...</span>
+                    </div>
+                    <p className="voice-chat-text" style={{ fontStyle: "italic", margin: 0, color: "#22d1ee" }}>
+                      ⚡ Analyzing inquiry...
+                    </p>
+                  </div>
+                </div>
               )}
-
-              {/* TTS Audio Mute Button */}
-              <button
-                type="button"
-                className={`voice-ctrl-btn ${voiceMuted ? "muted" : ""}`}
-                onClick={toggleMuteTTS}
-                title={voiceMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}
-                aria-label="Toggle voice sound"
-              >
-                {voiceMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-              </button>
-
-              {/* Close Button */}
-              <button
-                type="button"
-                className="voice-transcript-close"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close Veronica panel"
-                title="Close panel"
-              >
-                <X size={13} />
-              </button>
+              <div ref={chatBottomRef} />
             </div>
-          </div>
 
-          {/* Chat Messages Stream */}
-          <div className="voice-chat-messages">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`voice-chat-bubble-row ${msg.sender === "user" ? "user-row" : "ai-row"}`}
-              >
-                <div className={`voice-chat-bubble ${msg.sender}`}>
-                  <div className="voice-chat-bubble-meta">
-                    <span className="voice-chat-author">
-                      {msg.sender === "user" ? "YOU" : "VERONICA"}
-                    </span>
-                    <span className="voice-chat-time">{msg.time}</span>
-                  </div>
-                  <p className="voice-chat-text">{msg.text}</p>
-                </div>
+            {/* Quick Directives Bar — top 6 most impactful for recruiters & visitors */}
+            <div className="voice-quick-chips">
+              <div className="voice-chips-row">
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("pitch siva")}>
+                  💼 Pitch Siva
+                </button>
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("projects")}>
+                  🚀 Projects
+                </button>
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("certificates")}>
+                  🎓 Credentials
+                </button>
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("tech stack")}>
+                  🛠️ Tech Arsenal
+                </button>
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("status report")}>
+                  📊 Status Report
+                </button>
+                <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("how can i contact siva")}>
+                  📬 Contact Siva
+                </button>
               </div>
-            ))}
-
-            {isThinking && (
-              <div className="voice-chat-bubble-row ai-row">
-                <div className="voice-chat-bubble ai" style={{ opacity: 0.9, borderLeft: "2px solid #22d1ee" }}>
-                  <div className="voice-chat-bubble-meta">
-                    <span className="voice-chat-author" style={{ color: "#22d1ee" }}>
-                      VERONICA
-                    </span>
-                    <span className="voice-chat-time">THINKING...</span>
-                  </div>
-                  <p className="voice-chat-text" style={{ fontStyle: "italic", margin: 0, color: "#22d1ee" }}>
-                    ⚡ Analyzing inquiry...
-                  </p>
-                </div>
-              </div>
-            )}
-            <div ref={chatBottomRef} />
-          </div>
-
-          {/* Quick Directives Bar — top 6 most impactful for recruiters & visitors */}
-          <div className="voice-quick-chips">
-            <div className="voice-chips-row">
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("pitch siva")}>
-                💼 Pitch Siva
-              </button>
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("projects")}>
-                🚀 Projects
-              </button>
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("certificates")}>
-                🎓 Credentials
-              </button>
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("tech stack")}>
-                🛠️ Tech Arsenal
-              </button>
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("status report")}>
-                📊 Status Report
-              </button>
-              <button type="button" className="voice-chip-btn" onClick={() => dispatchDirective("how can i contact siva")}>
-                📬 Contact Siva
-              </button>
             </div>
-          </div>
 
-          {/* Chatbot Text Input Form */}
-          <form className="voice-chat-input-form" onSubmit={handleChatSubmit}>
-            <input
-              type="text"
-              className="voice-chat-input"
-              placeholder="Ask Veronica anything about Siva..."
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              aria-label="Type a question for Veronica"
-            />
-            <button
-              type="submit"
-              className="voice-chat-send-btn"
-              disabled={!textInput.trim()}
-              aria-label="Send question to Veronica"
-              title="Send question"
-            >
-              <Send size={13} />
-            </button>
-          </form>
-        </div>
-      )}
+            {/* Chatbot Text Input Form */}
+            <form className="voice-chat-input-form" onSubmit={handleChatSubmit}>
+              <input
+                type="text"
+                className="voice-chat-input"
+                placeholder="Ask Veronica anything about Siva..."
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                aria-label="Type a question for Veronica"
+              />
+              <button
+                type="submit"
+                className="voice-chat-send-btn"
+                disabled={!textInput.trim()}
+                aria-label="Send question to Veronica"
+                title="Send question"
+              >
+                <Send size={13} />
+              </button>
+            </form>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

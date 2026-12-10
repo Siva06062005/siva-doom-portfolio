@@ -202,15 +202,60 @@ const getNeofetchOutput = (uptimeStr) => [
   "                      STATUS: AVAILABLE FOR NEW OPPORTUNITIES",
 ].join("\n");
 
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function formatUptime(startMs) {
+  const diffSecs = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+  const d = Math.floor(diffSecs / 86400);
+  const h = Math.floor((diffSecs % 86400) / 3600);
+  const m = Math.floor((diffSecs % 3600) / 60);
+  const s = diffSecs % 60;
+  return `${pad2(d)}d ${pad2(h)}h ${pad2(m)}m ${pad2(s)}s`;
+}
+
+function UtcClock() {
+  const [timeUtc, setTimeUtc] = useState(() => new Date().toUTCString().split(" ")[4] + " UTC");
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden) setTimeUtc(new Date().toUTCString().split(" ")[4] + " UTC");
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span>{timeUtc}</span>;
+}
+
+function UptimeReadout({ startTime }) {
+  const [text, setText] = useState(() => formatUptime(startTime));
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden) setText(formatUptime(startTime));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [startTime]);
+  return (
+    <strong style={{ color: "#ffffff", fontFamily: "'JetBrains Mono', monospace" }}>
+      {text}
+    </strong>
+  );
+}
+
+function LatencyReadout() {
+  const [latency, setLatency] = useState(12);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden) setLatency(Math.floor(10 + Math.random() * 6));
+    }, 4500);
+    return () => clearInterval(id);
+  }, []);
+  return <strong style={{ color: "#ffffff" }}>{latency}ms</strong>;
+}
+
 export default function CyberTerminalWorkstation({ id = "cyber-workstation", initialTab = "terminal" }) {
   const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [matrixActive, setMatrixActive] = useState(true);
-  const [timeUtc, setTimeUtc] = useState("00:00:00 UTC");
-  const [uptimeStr, setUptimeStr] = useState("42d 08h 14m 20s");
-  const [latency, setLatency] = useState(12);
   const [aliasSearch, setAliasSearch] = useState("");
   const [toasts, setToasts] = useState([]);
   const [copiedKey, setCopiedKey] = useState(null);
@@ -234,6 +279,7 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
     },
   ]);
 
+  const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const terminalOutputRef = useRef(null);
   const terminalInputRef = useRef(null);
@@ -336,32 +382,6 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
     }
   };
 
-  // ── CLOCK, UPTIME & LATENCY TIMERS ──────────────────────────
-  useEffect(() => {
-    const pad = (n) => String(n).padStart(2, "0");
-
-    const timer = setInterval(() => {
-      const now = new Date();
-      setTimeUtc(now.toUTCString().split(" ")[4] + " UTC");
-
-      const diffSecs = Math.floor((Date.now() - startTimeRef.current) / 1000);
-      const d = Math.floor(diffSecs / 86400);
-      const h = Math.floor((diffSecs % 86400) / 3600);
-      const m = Math.floor((diffSecs % 3600) / 60);
-      const s = diffSecs % 60;
-      setUptimeStr(`${pad(d)}d ${pad(h)}h ${pad(m)}m ${pad(s)}s`);
-    }, 1000);
-
-    const pingTimer = setInterval(() => {
-      setLatency(Math.floor(10 + Math.random() * 6));
-    }, 4500);
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(pingTimer);
-    };
-  }, []);
-
   // ── ESCAPE KEY TO EXIT FULLSCREEN ───────────────────────────
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
@@ -385,7 +405,7 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
     };
   }, [isFullscreen]);
 
-  // ── MATRIX RAIN CANVAS ENGINE ────────────────────────────────
+  // ── MATRIX RAIN CANVAS ENGINE (ONLY RUNS WHEN VISIBLE) ───────
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -397,7 +417,11 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
     }
     if (!ctx) return;
 
-    let animationFrameId;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !matrixActive) return;
+
     const resize = () => {
       const parent = canvas.parentElement;
       if (parent) {
@@ -406,15 +430,16 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
       }
     };
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", resize, { passive: true });
 
     const chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*0x<>";
-    const fontSize = 13;
-    let columns = Math.max(1, Math.floor(canvas.width / fontSize));
-    let drops = Array(columns).fill(1);
+    const fontSize = 14;
+    const columns = Math.max(1, Math.floor(canvas.width / fontSize));
+    const drops = Array(columns).fill(1);
+    let isVisible = true;
 
     const render = () => {
-      if (!matrixActive) return;
+      if (!isVisible || document.hidden) return;
       ctx.fillStyle = "rgba(5, 5, 8, 0.08)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -432,12 +457,38 @@ Type 'help' to inspect all available system, navigation & DevOps commands.`,
       }
     };
 
-    matrixIntervalRef.current = setInterval(render, 45);
+    const startLoop = () => {
+      if (!matrixIntervalRef.current) {
+        matrixIntervalRef.current = setInterval(render, 60);
+      }
+    };
+    const stopLoop = () => {
+      if (matrixIntervalRef.current) {
+        clearInterval(matrixIntervalRef.current);
+        matrixIntervalRef.current = null;
+      }
+    };
+
+    let io = null;
+    const targetEl = containerRef.current || canvas;
+    if (targetEl && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          isVisible = entry.isIntersecting;
+          if (isVisible) startLoop();
+          else stopLoop();
+        },
+        { rootMargin: "100px 0px" }
+      );
+      io.observe(targetEl);
+    } else {
+      startLoop();
+    }
 
     return () => {
-      clearInterval(matrixIntervalRef.current);
+      io?.disconnect();
+      stopLoop();
       window.removeEventListener("resize", resize);
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
   }, [matrixActive, isFullscreen]);
 
@@ -821,7 +872,7 @@ STATUS: Ready. Full page control armed. Type 'help' or 'goto <section>' to comma
       case "fetch":
         newLogs.push({
           type: "result",
-          content: getNeofetchOutput(uptimeStr),
+          content: getNeofetchOutput(formatUptime(startTimeRef.current)),
         });
         break;
 
@@ -983,44 +1034,12 @@ server: cloud-edge-gateway/1.24.0
   "status": "HEALTHY",
   "engineer": "Siva S",
   "role": "DevOps & Cloud Systems Architect",
-  "uptime": "${uptimeStr}",
+  "uptime": "${formatUptime(startTimeRef.current)}",
   "hire_ready": true
 }`,
         });
         break;
       }
-
-      // Legacy commands compatibility
-      case "cook":
-        newLogs.push({
-          type: "result",
-          content: `[+] Docker compose microservices:
- ✔ Network siva_cloud_net            Created                          0.1s
- ✔ Container siva-api-gateway        Running                          0.3s
- ✔ Container monitoring-prometheus   Running                          0.2s
- ✔ Container production-app-ui       Healthy                          0.2s
-[SUCCESS] The lab is online. All microservices healthy and orchestrated.`,
-        });
-        break;
-
-      case "mayhem":
-        newLogs.push({
-          type: "result",
-          content: `[CLEANUP] Ephemeral state purged. Session memory refreshed. Zero residues.`,
-        });
-        break;
-
-      case "blue_sky":
-      case "bluesky":
-        newLogs.push({
-          type: "result",
-          content: `[CODE PURITY AUDIT]
-✔ Syntax validation: PASSED
-✔ Memory leaks: 0 detected
-✔ Test coverage: 100% nominal
-Grade: 99.1% Production Standard. Bulletproof execution.`,
-        });
-        break;
 
       case "handles":
         newLogs.push({
@@ -1045,7 +1064,7 @@ Grade: 99.1% Production Standard. Bulletproof execution.`,
           type: "result",
           content: `OS: Linux Hardened Cloud Node 6.8.0-custom-x86_64
 HOST: siva-portfolio.terminal.internal
-UPTIME: ${uptimeStr}
+UPTIME: ${formatUptime(startTimeRef.current)}
 SHELL: vsh 3.2.0 (web-pty)
 SECURITY: Level 5 // Zero-Trust Isolation Active
 CPU: Quantum Thread Processor @ 4.80GHz (16 Cores)
@@ -1306,6 +1325,7 @@ Did you really think I'd let you wipe out production? That's what immutable infr
 
   return (
     <div
+      ref={containerRef}
       id={id}
       className={`cyber-workstation-container terminal-cli-container cyber-crt-overlay ${
         isFullscreen ? "is-fullscreen" : ""
@@ -1378,7 +1398,7 @@ Did you really think I'd let you wipe out production? That's what immutable infr
             {/* Live UTC Clock */}
             <div className="cyber-clock-box">
               <Clock size={13} />
-              <span>{timeUtc}</span>
+              <UtcClock />
             </div>
 
             {/* Fullscreen Cyber Deck Mode Toggle */}
@@ -1519,9 +1539,7 @@ Did you really think I'd let you wipe out production? That's what immutable infr
               <div className="cyber-telemetry-block">
                 <div className="cyber-telemetry-row">
                   <span>UPTIME:</span>
-                  <strong style={{ color: "#ffffff", fontFamily: "'JetBrains Mono', monospace" }}>
-                    {uptimeStr}
-                  </strong>
+                  <UptimeReadout startTime={startTimeRef.current} />
                 </div>
 
                 <div className="cyber-gauge-item">
@@ -2057,7 +2075,7 @@ Did you really think I'd let you wipe out production? That's what immutable infr
             </span>
             <span className="cyber-footer-pipe">|</span>
             <span>
-              LATENCY: <strong style={{ color: "#ffffff" }}>{latency}ms</strong>
+              LATENCY: <LatencyReadout />
             </span>
             <span className="cyber-footer-pipe">|</span>
             <span>

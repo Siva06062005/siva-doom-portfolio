@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import {
   ShieldCheck,
@@ -8,14 +8,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  CheckCircle2,
-  Sparkles,
 } from "lucide-react";
 import PageShell from "../components/PageShell";
 import CertificateShowcaseCard from "../components/CertificateShowcaseCard";
-import CertificateModal from "../components/CertificateModal";
 import { certificates } from "../data/certificates";
 import { sfx } from "../utils/sfx";
+
+const CertificateModal = lazy(() => import("../components/CertificateModal"));
 
 export default function Certificates() {
   const [selectedCert, setSelectedCert] = useState(null);
@@ -28,33 +27,39 @@ export default function Certificates() {
   const bodyRefs = useRef([]);
   const isInView = useInView(containerRef, { once: true, amount: 0.08 });
 
-  // Dynamically clip previous cards on scroll so covered cards leave ZERO trace under overlying cards
+  // Dynamically clip previous cards on scroll ONLY when Certificates is near viewport
   useEffect(() => {
     if (viewMode !== "stack") return;
 
+    const containerEl = containerRef.current;
     let animFrameId = null;
+    let isListening = false;
 
     const updateStackOverlap = () => {
       const total = certificates.length;
+      // Batch DOM reads first to avoid layout thrashing
+      const rects = new Array(total);
+      for (let i = 0; i < total; i++) {
+        const el = cardRefs.current[i];
+        rects[i] = el ? el.getBoundingClientRect() : null;
+      }
+
+      // Batch DOM writes
       for (let i = 0; i < total - 1; i++) {
         const currentCard = cardRefs.current[i];
-        const nextCard = cardRefs.current[i + 1];
         const bodyEl = bodyRefs.current[i];
+        const currentRect = rects[i];
+        const nextRect = rects[i + 1];
 
-        if (!currentCard || !nextCard) continue;
+        if (!currentCard || !currentRect || !nextRect) continue;
 
-        const currentRect = currentCard.getBoundingClientRect();
-        const nextRect = nextCard.getBoundingClientRect();
-
-        // Distance nextCard has moved up over currentCard
         const overlapHeight = currentRect.bottom - nextRect.top;
-        const maxClip = Math.max(0, currentRect.height - 48); // preserve top 48px header tab
+        const maxClip = Math.max(0, currentRect.height - 48);
 
         if (overlapHeight > 0) {
           const clipPx = Math.min(maxClip, overlapHeight);
           currentCard.style.clipPath = `inset(0 0 ${clipPx}px 0 round 20px 20px 0 0)`;
 
-          // Fade out body content as next card slides up so text never abruptly cuts
           const fadeProgress = Math.min(1, overlapHeight / (maxClip * 0.65));
           const bodyOpacity = Math.max(0, 1 - fadeProgress);
           if (bodyEl) {
@@ -72,22 +77,49 @@ export default function Certificates() {
     };
 
     const onScrollOrResize = () => {
-      if (animFrameId) cancelAnimationFrame(animFrameId);
-      animFrameId = requestAnimationFrame(updateStackOverlap);
+      if (animFrameId) return;
+      animFrameId = requestAnimationFrame(() => {
+        animFrameId = null;
+        updateStackOverlap();
+      });
     };
 
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    const attachListeners = () => {
+      if (isListening) return;
+      isListening = true;
+      window.addEventListener("scroll", onScrollOrResize, { passive: true });
+      window.addEventListener("resize", onScrollOrResize, { passive: true });
+      updateStackOverlap();
+    };
 
-    // Initial update after DOM settles
-    const initTimer = setTimeout(updateStackOverlap, 60);
-
-    return () => {
+    const detachListeners = () => {
+      if (!isListening) return;
+      isListening = false;
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
-      if (animFrameId) cancelAnimationFrame(animFrameId);
-      clearTimeout(initTimer);
-      // Clean up clip paths if user switches view
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+    };
+
+    let io = null;
+    if (containerEl && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) attachListeners();
+          else detachListeners();
+        },
+        { rootMargin: "250px 0px" }
+      );
+      io.observe(containerEl);
+    } else {
+      attachListeners();
+    }
+
+    return () => {
+      io?.disconnect();
+      detachListeners();
       cardRefs.current.forEach((el) => {
         if (el) el.style.clipPath = "none";
       });
@@ -100,13 +132,11 @@ export default function Certificates() {
     };
   }, [viewMode]);
 
-  // When user scrolls to certificates, reveal showcase content smoothly
+  // Reveal showcase content immediately when user scrolls near certificates
   useEffect(() => {
-    if (!isInView) return;
-    const timer = setTimeout(() => {
+    if (isInView) {
       setShowContent(true);
-    }, 350);
-    return () => clearTimeout(timer);
+    }
   }, [isInView]);
 
   // Keyboard navigation for Deck mode
@@ -154,10 +184,11 @@ export default function Certificates() {
           src="/images/cert-bg.png"
           alt=""
           className="cert-full-ambient-img"
-          loading="eager"
+          loading="lazy"
+          decoding="async"
           initial={{ opacity: 0, scale: 1.05 }}
           animate={{ opacity: 0.82, scale: 1 }}
-          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
         />
         <div className="cert-full-ambient-overlay" />
       </div>
@@ -465,10 +496,14 @@ export default function Certificates() {
         </motion.div>
 
         {/* Certificate Detail / Specs Modal */}
-        <CertificateModal
-          certificate={selectedCert}
-          onClose={() => setSelectedCert(null)}
-        />
+        {selectedCert && (
+          <Suspense fallback={null}>
+            <CertificateModal
+              certificate={selectedCert}
+              onClose={() => setSelectedCert(null)}
+            />
+          </Suspense>
+        )}
       </PageShell>
 
       {/* ── Smooth Transition Fade Bottom ── */}

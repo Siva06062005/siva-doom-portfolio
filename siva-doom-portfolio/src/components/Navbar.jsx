@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Menu, X, Volume2, VolumeX, Music, SquareTerminal } from "lucide-react";
+import { useLocation, useNavigate, Link } from "react-router-dom";
+import { Menu, X, Volume2, VolumeX, Music, SquareTerminal, Bot, Gamepad2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SystemTelemetry from "./SystemTelemetry";
 import VoiceAssistant from "./VoiceAssistant";
@@ -47,37 +48,83 @@ const mobileLinkVariants = {
 };
 
 export default function Navbar() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [sfxOn, setSfxOn] = useState(() => sfx.enabled);
   const [musicOn, setMusicOn] = useState(() => sfx.bgmPlaying);
   const [activeSection, setActiveSection] = useState("home");
 
-  // Scroll spy to detect current active section in single-page layout
+  const isArcadeRoute = ["/arcade", "/play", "/playground"].includes(location.pathname.toLowerCase());
+  const isSectionPage = ["/", "/about", "/skills", "/projects", "/certificates", "/experience", "/contact"].includes(
+    location.pathname.toLowerCase()
+  );
+
+  // Scroll spy using IntersectionObserver (zero layout thrashing on scroll)
   useEffect(() => {
+    if (!isSectionPage) return;
     const sectionIds = ["home", "about", "skills", "projects", "certificates", "experience", "contact"];
-    const handleScroll = () => {
-      const scrollPos = window.scrollY + 160;
-      for (let i = sectionIds.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sectionIds[i]);
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveSection(sectionIds[i]);
-          break;
+    const elements = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!elements.length || typeof IntersectionObserver === "undefined") return;
+
+    const visibleRatios = new Map();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          visibleRatios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
         }
-      }
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+        let bestId = null;
+        let bestRatio = 0;
+        for (const id of sectionIds) {
+          const ratio = visibleRatios.get(id) || 0;
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = id;
+          }
+        }
+        if (bestId) {
+          setActiveSection((prev) => (prev === bestId ? prev : bestId));
+        }
+      },
+      { rootMargin: "-20% 0px -45% 0px", threshold: [0, 0.1, 0.25, 0.5] }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [isSectionPage]);
 
   const scrollToSection = (id) => {
     sfx.playClick();
     setOpen(false);
     const el = document.getElementById(id);
-    if (el) {
+    if (el && isSectionPage) {
       el.scrollIntoView({ behavior: "smooth" });
       window.history.replaceState(null, "", `#${id}`);
       setActiveSection(id);
+    } else {
+      navigate(id === "home" ? "/" : `/${id}`);
+      setActiveSection(id);
+    }
+  };
+
+  const openTerminalSection = () => {
+    sfx.playClick();
+    setOpen(false);
+    const termEl = document.getElementById("terminal-section") || document.querySelector(".terminal-cli-container");
+    if (termEl && isSectionPage) {
+      termEl.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => {
+        const input = termEl.querySelector("input");
+        if (input) input.focus();
+      }, 400);
+    } else {
+      navigate("/skills");
+      setTimeout(() => {
+        const el = document.getElementById("terminal-section") || document.querySelector(".terminal-cli-container");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 350);
     }
   };
 
@@ -175,12 +222,33 @@ export default function Navbar() {
                   scrollToSection(id);
                 }}
                 onMouseEnter={() => sfx.playHover()}
-                className={`nav-link-item ${activeSection === id ? "active" : ""}`}
+                className={`nav-link-item ${isSectionPage && activeSection === id ? "active" : ""}`}
               >
                 <span>{`// ${label}`}</span>
               </a>
             </motion.div>
           ))}
+
+          <motion.div
+            custom={navSections.length}
+            variants={navLinkVariants}
+            initial="hidden"
+            animate="visible"
+          >
+            <Link
+              to="/arcade"
+              onClick={() => {
+                sfx.playClick();
+                setOpen(false);
+              }}
+              onMouseEnter={() => sfx.playHover()}
+              className={`nav-link-item nav-arcade-link ${isArcadeRoute ? "active" : ""}`}
+              title="Open Playful DevOps Arcade"
+            >
+              <Gamepad2 size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: "5px" }} />
+              <span>// Arcade</span>
+            </Link>
+          </motion.div>
 
           <motion.button
             className={`sfx-toggle-btn ${musicOn ? "music-active" : ""}`}
@@ -205,17 +273,7 @@ export default function Navbar() {
 
           <motion.button
             className="sfx-toggle-btn"
-            onClick={() => {
-              sfx.playClick();
-              const termEl = document.getElementById("terminal-section") || document.querySelector(".terminal-cli-container");
-              if (termEl) {
-                termEl.scrollIntoView({ behavior: "smooth" });
-                setTimeout(() => {
-                  const input = termEl.querySelector("input");
-                  if (input) input.focus();
-                }, 400);
-              }
-            }}
+            onClick={openTerminalSection}
             onMouseEnter={() => sfx.playHover()}
             title="Open Heisen_Elliot_Durden Cyber Terminal"
             aria-label="Open Heisen_Elliot_Durden Cyber Terminal"
@@ -260,7 +318,7 @@ export default function Navbar() {
                       scrollToSection(id);
                     }}
                     onMouseEnter={() => sfx.playHover()}
-                    className={`nav-link-item ${activeSection === id ? "active" : ""}`}
+                    className={`nav-link-item ${isSectionPage && activeSection === id ? "active" : ""}`}
                   >
                     <span>{`// ${label}`}</span>
                   </a>
@@ -268,20 +326,23 @@ export default function Navbar() {
               ))}
 
               <motion.div variants={mobileLinkVariants}>
-                <button
-                  className="sfx-toggle-btn"
+                <Link
+                  to="/arcade"
                   onClick={() => {
                     sfx.playClick();
                     setOpen(false);
-                    const termEl = document.getElementById("terminal-section") || document.querySelector(".terminal-cli-container");
-                    if (termEl) {
-                      termEl.scrollIntoView({ behavior: "smooth" });
-                      setTimeout(() => {
-                        const input = termEl.querySelector("input");
-                        if (input) input.focus();
-                      }, 400);
-                    }
                   }}
+                  className={`nav-link-item nav-arcade-link ${isArcadeRoute ? "active" : ""}`}
+                >
+                  <Gamepad2 size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: "5px" }} />
+                  <span>// Arcade</span>
+                </Link>
+              </motion.div>
+
+              <motion.div variants={mobileLinkVariants}>
+                <button
+                  className="sfx-toggle-btn"
+                  onClick={openTerminalSection}
                   style={{ justifyContent: "center", marginTop: "6px" }}
                 >
                   <SquareTerminal size={16} />
@@ -305,7 +366,19 @@ export default function Navbar() {
               </motion.div>
 
               <motion.div variants={mobileLinkVariants}>
-                <VoiceAssistant />
+                <button
+                  type="button"
+                  className="voice-btn"
+                  onClick={() => {
+                    sfx.playClick();
+                    setOpen(false);
+                    window.dispatchEvent(new CustomEvent("open-veronica"));
+                  }}
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  <Bot size={16} />
+                  <span className="voice-btn-label">// VERONICA</span>
+                </button>
               </motion.div>
 
               <motion.div variants={mobileLinkVariants}>

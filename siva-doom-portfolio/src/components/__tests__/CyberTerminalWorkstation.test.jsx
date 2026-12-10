@@ -1,10 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { ThemeProvider } from '../../context/ThemeContext';
 import CyberTerminalWorkstation from '../CyberTerminalWorkstation';
+
+const renderWorkstation = (props = {}) =>
+  render(
+    <ThemeProvider>
+      <CyberTerminalWorkstation {...props} />
+    </ThemeProvider>
+  );
 
 describe('CyberTerminalWorkstation', () => {
   it('renders guest workstation with 0x_KERNEL_PANIC and allows switching tabs', () => {
-    render(<CyberTerminalWorkstation />);
+    renderWorkstation();
 
     // Header and brand should be visible
     expect(screen.getAllByText(/0x_KERNEL_PANIC/i).length).toBeGreaterThan(0);
@@ -32,7 +40,7 @@ describe('CyberTerminalWorkstation', () => {
   });
 
   it('executes help and about commands and displays output for visitors', () => {
-    render(<CyberTerminalWorkstation initialTab="terminal" />);
+    renderWorkstation({ initialTab: 'terminal' });
 
     const input = screen.getByPlaceholderText(/type 'help', 'neofetch'/i);
 
